@@ -6,6 +6,9 @@ namespace PetrKnap\Optional;
 
 use InvalidArgumentException;
 
+/**
+ * @deprecated will be removed without replacement
+ */
 final class TypedOptional
 {
     private static bool|null $enabledErrorTriggering = null;
