@@ -21,7 +21,7 @@ abstract class OptionalTestCase extends JavaSe16\OptionalTestCase
     #[DataProvider('dataFactoryReturnsSelf')]
     final public function testFactoryReturnsSelf(callable $factory, array $args): void
     {
-        self::assertInstanceOf(static::getClassName(), $factory(...$args));
+        self::assertInstanceOfSelf($factory(...$args));
     }
 
     final public static function dataFactoryReturnsSelf(): iterable
@@ -44,25 +44,25 @@ abstract class OptionalTestCase extends JavaSe16\OptionalTestCase
     #[DataProvider('dataOptions')]
     final public function testFilterReturnsSelf(Optional $option): void
     {
-        self::assertInstanceOf(static::getClassName(), $option->filter(static fn (): bool => true));
-        self::assertInstanceOf(static::getClassName(), $option->filter(static fn (): bool => false));
+        self::assertInstanceOfSelf($option->filter(static fn (): bool => true));
+        self::assertInstanceOfSelf($option->filter(static fn (): bool => false));
     }
 
     #[DataProvider('dataOptions')]
     final public function testMapReturnsSelf(Optional $option): void
     {
-        self::assertInstanceOf(static::getClassName(), $option->map(static fn (int $v): int => $v));
+        self::assertInstanceOfSelf($option->map(static fn (int $v): int => $v));
     }
 
     #[DataProvider('dataCustomFactoryWorks')]
     final public function testCustomFactoryWorks(callable $factory, mixed $present, mixed $empty, mixed $wrong): void
     {
         $presentOption = $factory($present);
-        self::assertInstanceOf(static::getClassName(), $presentOption);
+        self::assertInstanceOfSelf($presentOption);
         self::assertTrue($presentOption->isPresent());
 
         $emptyOption = $factory($empty);
-        self::assertInstanceOf(static::getClassName(), $emptyOption);
+        self::assertInstanceOfSelf($emptyOption);
         self::assertFalse($emptyOption->isPresent());
 
         self::expectException(InvalidArgumentException::class);
@@ -92,4 +92,20 @@ abstract class OptionalTestCase extends JavaSe16\OptionalTestCase
      * @return class-string<Optional>
      */
     abstract protected static function getClassName(): string;
+
+    /**
+     * @return class-string<Optional>
+     */
+    abstract protected static function getNoneClassName(): string;
+
+    /**
+     * @return class-string<Optional>
+     */
+    abstract protected static function getSomeClassName(): string;
+
+    private static function assertInstanceOfSelf(Optional $option): void
+    {
+        self::assertInstanceOf(static::getClassName(), $option);
+        self::assertInstanceOf($option->isPresent() ? static::getSomeClassName() : static::getNoneClassName(), $option);
+    }
 }

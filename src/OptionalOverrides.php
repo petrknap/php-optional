@@ -132,4 +132,20 @@ trait OptionalOverrides
     {
         return parent::or($supplier);
     }
+
+    /**
+     * @return self<never>
+     */
+    abstract protected static function makeEmpty(): self;
+
+    /**
+     * @template U of T
+     *
+     * @param U $value
+     *
+     * @return (U is null ? never : self<U>)
+     *
+     * @throws InvalidArgumentException
+     */
+    abstract protected static function makePresent(mixed $value): self;
 }

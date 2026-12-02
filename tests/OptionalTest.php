@@ -70,4 +70,16 @@ final class OptionalTest extends OptionalTestCase
     {
         return Optional::class;
     }
+
+    #[\Override]
+    protected static function getNoneClassName(): string
+    {
+        return None::class;
+    }
+
+    #[\Override]
+    protected static function getSomeClassName(): string
+    {
+        return Some::class;
+    }
 }
