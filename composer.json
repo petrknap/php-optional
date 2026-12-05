@@ -13,7 +13,7 @@
     "allow-plugins": false,
     "sort-packages": true
   },
-  "description": "Optional (like in Java Platform SE 8 but in PHP)",
+  "description": "Optional (like in Java Platform SE but in PHP)",
   "funding": [
     {
       "type": "other",
@@ -23,8 +23,15 @@
   "homepage": "https://github.com/petrknap/php-optional",
   "keywords": [
     "datatype",
+    "generics",
+    "maybe",
+    "null-safety",
+    "option",
     "optional",
-    "type"
+    "strict-types",
+    "type",
+    "type-safety",
+    "value-object"
   ],
   "license": "LGPL-3.0-or-later",
   "name": "petrknap/optional",
