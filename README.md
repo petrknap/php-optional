@@ -39,6 +39,10 @@ Optional::ofFalsable(tmpfile())->ifPresent(function ($tmpFile): void {
 }, else: fn () => print('tmpfile() failed'));
 ```
 
+By default, `Optional` returns instances of `Some` (when a value is present) and `None` (when empty), which can also be instantiated directly via `new Some($value)` or `new None()`.
+**Keep `Optional<T>` in public signatures.**
+If you extend `Optional`, all factory methods preserve the concrete subtype.
+
 
 ## Creating your own optional
 
@@ -55,9 +59,22 @@ use PetrKnap\Optional\OptionalOverrides;
  */
 final class MyOptional extends Optional
 {
-   /** @use OptionalOverrides<T> */
-   use OptionalOverrides;
+    /** @use OptionalOverrides<T> */
+    use OptionalOverrides;
+
+    protected static function makeEmpty(): self {
+        return new self();
+    }
+ 
+    protected static function makePresent(mixed $value): self {
+        return new self($value);
+    }
 }
+
+printf("Method empty returned `%s`.\n", MyOptional::empty()::class);
+```
+```
+Method empty returned `MyOptional`.
 ```
 
 ---

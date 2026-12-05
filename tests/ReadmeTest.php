@@ -21,7 +21,7 @@ final class ReadmeTest extends TestCase implements MarkdownFileTestInterface
     {
         return [
             'Basic usage' => 'data',
-            'Creating your own typed optional' => '',
+            'Creating your own typed optional' => self::OUTPUT_IN_MARKDOWN,
         ];
     }
 }

@@ -12,8 +12,18 @@ use PetrKnap\Optional\Optional as Base;
  *
  * @extends Base<T>
  */
-final class Optional extends Base
+abstract class Optional extends Base
 {
     /** @use OptionalOverrides<T> */
     use OptionalOverrides;
+
+    protected static function makeEmpty(): self
+    {
+        return new None();
+    }
+
+    protected static function makePresent(mixed $value): self
+    {
+        return new Some($value);
+    }
 }

@@ -18,10 +18,15 @@ abstract class Optional implements JavaSe11\Optional
 {
     /**
      * @param T|null $value
+     *
+     * @throws InvalidArgumentException
      */
-    final protected function __construct(
-        protected readonly mixed $value,
+    protected function __construct(
+        protected readonly mixed $value = null,
     ) {
+        if (func_num_args() === 1 && $this->value === null) {
+            throw new InvalidArgumentException('Value must not be null.');
+        }
     }
 
     /**
@@ -29,9 +34,8 @@ abstract class Optional implements JavaSe11\Optional
      */
     public static function empty(): self
     {
-        /** @var T|null $typedNull */
-        $typedNull = null;
-        return static::ofNullable($typedNull);
+        /** @var self<T> */
+        return static::makeEmpty();
     }
 
     /**
@@ -45,10 +49,7 @@ abstract class Optional implements JavaSe11\Optional
      */
     public static function of(mixed $value): self
     {
-        if ($value === null) {
-            throw new InvalidArgumentException('Value must not be null.');
-        }
-        return static::ofNullable($value);
+        return static::makePresent($value);
     }
 
     /**
@@ -66,9 +67,9 @@ abstract class Optional implements JavaSe11\Optional
     {
         if ($value === false) {
             /** @var self<U> */
-            return static::empty();
+            return static::makeEmpty();
         }
-        return static::of($value);
+        return static::makePresent($value);
     }
 
     /**
@@ -80,10 +81,11 @@ abstract class Optional implements JavaSe11\Optional
      */
     public static function ofNullable(mixed $value): self
     {
-        if (static::class === Optional::class) {
-            return Internal\Optional::ofNullable($value);
+        if ($value === null) {
+            /** @var self<U> */
+            return static::makeEmpty();
         }
-        return new static($value);
+        return static::makePresent($value);
     }
 
     /**
@@ -104,10 +106,10 @@ abstract class Optional implements JavaSe11\Optional
             if ($option !== null) {
                 throw new InvalidArgumentException('Value is not single.');
             }
-            $option = static::of($value);
+            $option = static::makePresent($value);
         }
         /** @var self<U> */
-        return $option ?? static::empty();
+        return $option ?? static::makeEmpty();
     }
 
     /**
@@ -145,7 +147,7 @@ abstract class Optional implements JavaSe11\Optional
 
         return match ($predicate($this->value)) {
             true => $this,
-            false=> static::empty(),
+            false => static::empty(),
         };
     }
 
@@ -296,5 +298,27 @@ abstract class Optional implements JavaSe11\Optional
             }
             throw new InvalidArgumentException('Exception supplier must return ' . Throwable::class . '.');
         });
+    }
+
+    /**
+     * @return self<never>
+     */
+    protected static function makeEmpty(): self
+    {
+        return new None();
+    }
+
+    /**
+     * @template U of T
+     *
+     * @param U $value
+     *
+     * @return (U is null ? never : self<U>)
+     *
+     * @throws InvalidArgumentException
+     */
+    protected static function makePresent(mixed $value): self
+    {
+        return new Some($value);
     }
 }
