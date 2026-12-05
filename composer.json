@@ -13,7 +13,7 @@
     "allow-plugins": false,
     "sort-packages": true
   },
-  "description": "Optional (like in Java Platform SE 8 but in PHP)",
+  "description": "Optional (like in Java Platform SE but in PHP)",
   "funding": [
     {
       "type": "other",
@@ -23,8 +23,15 @@
   "homepage": "https://github.com/petrknap/php-optional",
   "keywords": [
     "datatype",
+    "generics",
+    "maybe",
+    "null-safety",
+    "option",
     "optional",
-    "type"
+    "strict-types",
+    "type",
+    "type-safety",
+    "value-object"
   ],
   "license": "LGPL-3.0-or-later",
   "name": "petrknap/optional",
@@ -33,7 +40,7 @@
   },
   "require-dev": {
     "nunomaduro/phpinsights": "^2.11",
-    "petrknap/shorts": "^3.0",
+    "petrknap/shorts": "^3.3",
     "phpstan/phpstan": "^1.12",
     "phpunit/phpunit": "^10.5",
     "squizlabs/php_codesniffer": "^3.7"
@@ -46,7 +53,7 @@
     ],
     "check-implementation": [
       "phpcs --colors --standard=PSR12 --exclude=Generic.Files.LineLength src tests",
-      "phpstan analyse --level max src --ansi --no-interaction",
+      "phpstan analyse --level max src phpdoc_check.php --ansi --no-interaction",
       "phpstan analyse --level 5 tests --ansi --no-interaction",
       "phpinsights analyse src tests --ansi --no-interaction --format=github-action | sed -e \"s#::error file=$PWD/#::notice file=#g\""
     ],

@@ -8,172 +8,177 @@ use InvalidArgumentException;
 use Throwable;
 
 /**
- * @template T of mixed type of non-null value
+ * A container object which may or may not contain a non-null value.
  *
- * @implements JavaSe8\Optional<T>
+ * @template-covariant T of mixed type of non-null value
+ *
+ * @implements JavaSe11\Optional<T>
  */
-abstract class Optional implements JavaSe8\Optional
+abstract class Optional implements JavaSe11\Optional
 {
-    private bool|null $wasPresent = null;
-
     /**
      * @param T|null $value
+     *
+     * @throws InvalidArgumentException
      */
-    final protected function __construct(
-        protected readonly mixed $value,
+    protected function __construct(
+        protected readonly mixed $value = null,
     ) {
-        if ($this->value !== null && !@static::isSupported($this->value)) {
-            throw new InvalidArgumentException('Value is not supported.');
-        }
-    }
-
-    public static function empty(): static
-    {
-        return static::ofNullable(null);
-    }
-
-    public static function of(mixed $value): static
-    {
-        if ($value === null) {
+        if (func_num_args() !== 0 && $this->value === null) {
             throw new InvalidArgumentException('Value must not be null.');
         }
-        return static::ofNullable($value);
+    }
+
+    /**
+     * @return self<T>
+     */
+    public static function empty(): self
+    {
+        /** @var self<T> */
+        return static::makeEmpty();
+    }
+
+    /**
+     * @template U of T
+     *
+     * @param U $value
+     *
+     * @return (U is null ? never : self<U>)
+     *
+     * @throws InvalidArgumentException
+     */
+    public static function of(mixed $value): self
+    {
+        return static::makePresent($value);
     }
 
     /**
      * In many cases a failure returns `false`, this method serves as a factory for them.
      *
-     * @param T|false $value
+     * @template U of T
+     *
+     * @param U|false $value
+     *
+     * @return (U is null ? never : self<U>)
+     *
+     * @throws InvalidArgumentException
      */
-    public static function ofFalsable(mixed $value): static
+    public static function ofFalsable(mixed $value): self
     {
         if ($value === false) {
-            return static::empty();
+            /** @var self<U> */
+            return static::makeEmpty();
         }
-        return static::of($value);
+        return static::makePresent($value);
     }
 
-    public static function ofNullable(mixed $value): static
+    /**
+     * @template U of T
+     *
+     * @param U|null $value
+     *
+     * @return self<U>
+     */
+    public static function ofNullable(mixed $value): self
     {
-        if (static::class === Optional::class) {
-            if ($value !== null) {
-                try {
-                    /** @var static */
-                    return TypedOptional::of($value, Optional::class);
-                } catch (Exception\CouldNotFindTypedOptionalForValue) {
-                }
-            }
-            /** @var static */
-            return new class ($value) extends Optional {
-                protected static function isInstanceOfStatic(object $obj): bool
-                {
-                    return $obj instanceof Optional;
-                }
-
-                protected static function isSupported(mixed $value): bool
-                {
-                    TypedOptional::triggerNotice(Optional::class . ' does not check the type of value.');
-                    return true;
-                }
-            };
+        if ($value === null) {
+            /** @var self<U> */
+            return static::makeEmpty();
         }
-        return new static($value);
+        return static::makePresent($value);
     }
 
     /**
      * In many cases you will receive an `iterable` of single value, this method serves as a factory for them.
      *
-     * @param iterable<T> $value
+     * @template U of T
+     *
+     * @param iterable<U> $values
+     *
+     * @return (U is null ? ($values is empty ? self<U> : never) : self<U>)
+     *
+     * @throws InvalidArgumentException
      */
-    public static function ofSingle(iterable $value): static
+    public static function ofSingle(iterable $values): self
     {
         $option = null;
-        foreach ($value as $v) {
+        foreach ($values as $value) {
             if ($option !== null) {
                 throw new InvalidArgumentException('Value is not single.');
             }
-            $option = static::of($v);
+            $option = static::makePresent($value);
         }
-        return $option ?? static::empty();
+        /** @var self<U> */
+        return $option ?? static::makeEmpty();
     }
 
     /**
-     * @deprecated $strict parameter will be replaced by $byReference and method logic will be refactored
+     * @param ($this is JavaSe8\Optional<object> ? ($obj is JavaSe8\Optional<object> ? bool : false) : false) $byReference if `false`, wrapped objects will be compared as records
      *
-     * @param ($this is JavaSe8\Optional<object> ? ($obj is JavaSe8\Optional<object> ? bool : false) : false) $byReference
-     * @param bool $strict if `true` then the value, if the value is an object, will be compared as a reference
+     * @return ($obj is JavaSe8\Optional<mixed> ? bool : false)
+     *
+     * @note `$byReference` defaults to `false` because wrapped objects are expected to be records. While for classes
+     *       `Optional.of(new Class("value")).equals(Optional.of(new Class("value")))` returns `false`, for records
+     *       `Optional.of(new Record("value")).equals(Optional.of(new Record("value")))` returns `true`.
      */
-    public function equals(mixed $obj, bool $byReference = false, bool $strict = false): bool
+    public function equals(mixed $obj, bool $byReference = false): bool
     {
-        $strict = $strict || $byReference;
         if (!($obj instanceof JavaSe8\Optional)) {
-            try {
-                $obj = static::ofNullable($obj);
-            } catch (InvalidArgumentException) {
-                return false;
-            }
+            return false;
         }
 
-        if (static::isInstanceOfStatic($obj)) {
-            $equals = null;
-            $obj->ifPresent(function (mixed $objValue) use (&$equals, $strict): void {
-                $equals = match (!is_object($this->value) || $strict) {
-                    true => $this->value === $objValue,
-                    false => $this->value == $objValue,
-                };
-            });
-            return $equals ?? $this->value === null;
+        $value = $obj->orElse(null);
+
+        if (!$byReference && is_object($this->value) && is_object($value)) {
+            return $this->value == $value; // @phpstan-ignore equal.invalid
         }
 
-        return false;
-    }
-
-    public function filter(callable $predicate): static
-    {
-        if ($this->value !== null) {
-            $matches = $predicate($this->value);
-            if (!is_bool($matches)) {
-                throw new InvalidArgumentException('Predicate must return boolean.');
-            }
-            if (!$matches) {
-                return static::empty();
-            }
-        }
-        return $this;
+        return $this->value === $value;
     }
 
     /**
-     * @template U of mixed
-     *
-     * @param callable(T): JavaSe8\Optional<U> $mapper
-     *
-     * @return self<U>
+     * @return self<T>
      */
-    public function flatMap(callable $mapper): self
+    public function filter(callable $predicate): self
     {
         if ($this->value === null) {
-            /** @var self<U> */
-            return Optional::empty();
+            return $this;
         }
 
-        /** @var mixed $mapped */
-        $mapped = $mapper($this->value);
-        /** @var self<U> */
-        return match (true) {
-            $mapped instanceof self => $mapped,
-            $mapped instanceof JavaSe8\Optional => $mapped->isPresent() ? Optional::of($mapped->get()) : Optional::empty(),
-            default => throw new InvalidArgumentException('Mapper must return instance of ' . JavaSe8\Optional::class . '.'),
+        return match ($predicate($this->value)) {
+            true => $this,
+            false => static::empty(),
         };
     }
 
+    /**
+     * @template U of mixed type of non-null value
+     * @template V of JavaSe8\Optional<U>
+     *
+     * @param callable(T): V $mapper
+     *
+     * @return V|self<U>
+     */
+    public function flatMap(callable $mapper): JavaSe8\Optional
+    {
+        if ($this->value === null) {
+            return $this;
+        }
+
+        return $mapper($this->value);
+    }
+
+    /**
+     * @deprecated Not recommended; use {@see self::orElseThrow()} instead.
+     */
     public function get(): mixed
     {
-        if ($this->wasPresent === null) {
-            self::triggerNotice('Call `isPresent()` before accessing the value.');
-        }
         return $this->orElseThrow();
     }
 
+    /**
+     * @param null|callable(): mixed $else
+     */
     public function ifPresent(callable $consumer, callable|null $else = null): void
     {
         if ($this->value !== null) {
@@ -183,13 +188,32 @@ abstract class Optional implements JavaSe8\Optional
         }
     }
 
-    public function isPresent(): bool
+    /**
+     * @deprecated Not recommended; use {@see self::ifPresent()} instead.
+     */
+    public function ifPresentOrElse(callable $action, callable $emptyAction): void
     {
-        return $this->wasPresent = $this->value !== null;
+        $this->ifPresent($action, else: $emptyAction);
     }
 
     /**
-     * @template U of mixed
+     * @note do not use it internally, compare {@see self::$value} to `null` directly
+     */
+    public function isEmpty(): bool
+    {
+        return $this->value === null;
+    }
+
+    /**
+     * @note do not use it internally, compare {@see self::$value} to `null` directly
+     */
+    public function isPresent(): bool
+    {
+        return $this->value !== null;
+    }
+
+    /**
+     * @template U of mixed type of non-null value
      *
      * @param callable(T): U $mapper
      *
@@ -197,13 +221,28 @@ abstract class Optional implements JavaSe8\Optional
      */
     public function map(callable $mapper): self
     {
-        /** @var callable(T): self<U> $flatMapper */
-        $flatMapper = static function (mixed $value) use ($mapper): self {
-            /** @var mixed $mapped */
-            $mapped = $mapper($value);
-            return Optional::ofNullable($mapped);
-        };
-        return $this->flatMap($flatMapper);
+        if ($this->value === null) {
+            return $this;
+        }
+        /** @var self<U> */
+        return static::ofNullable($mapper($this->value)); // @phpstan-ignore argument.type, argument.templateType
+    }
+
+    /**
+     * @template U of mixed type of non-null value
+     * @template V of JavaSe9\Optional<U>
+     *
+     * @param callable(): V $supplier
+     *
+     * @return V|self<U>
+     */
+    public function or(callable $supplier): JavaSe9\Optional
+    {
+        if ($this->value !== null) {
+            return $this;
+        }
+
+        return $supplier();
     }
 
     public function orElse(mixed $other): mixed
@@ -216,10 +255,8 @@ abstract class Optional implements JavaSe8\Optional
         if ($this->value !== null) {
             return $this->value;
         }
-        $other = $otherSupplier();
-        return $other === null || static::isSupported($other)
-            ? $other
-            : throw new InvalidArgumentException('Other supplier must return supported other.');
+        /** @var T|null */
+        return $otherSupplier();
     }
 
     /**
@@ -229,7 +266,7 @@ abstract class Optional implements JavaSe8\Optional
      *
      * @return T
      *
-     * @throws E
+     * @throws ($exceptionSupplier is null ? Exception\CouldNotGetValueOfEmptyOptional : E)
      */
     public function orElseThrow(
         null|string|callable $exceptionSupplier = null,
@@ -264,40 +301,24 @@ abstract class Optional implements JavaSe8\Optional
     }
 
     /**
-     * @deprecated use {@see self::orElse()}
-     *
-     * @todo BC remove it
-     *
-     * Inverse of {@see self::ofNullable()}
-     *
-     * @return T|null
+     * @return self<never>
      */
-    public function toNullable(): mixed
+    protected static function makeEmpty(): self
     {
-        return $this->orElse(null);
+        return new None();
     }
 
     /**
-     * @internal overridden by abstracts
+     * @template U of T
+     *
+     * @param U $value
+     *
+     * @return (U is null ? never : self<U>)
+     *
+     * @throws InvalidArgumentException
      */
-    protected static function isInstanceOfStatic(object $obj): bool
+    protected static function makePresent(mixed $value): self
     {
-        return $obj instanceof static;
-    }
-
-    /**
-     * @param mixed $value not null
-     */
-    abstract protected static function isSupported(mixed $value): bool;
-
-    /**
-     * @internal you should use {@see TypedOptional::triggerNotice()}
-     */
-    private static function triggerNotice(string $message): void
-    {
-        trigger_error(
-            $message,
-            error_level: E_USER_NOTICE,
-        );
+        return new Some($value);
     }
 }
