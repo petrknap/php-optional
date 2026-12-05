@@ -16,6 +16,8 @@ use InvalidArgumentException;
 final class Some extends Optional
 {
     /**
+     * @param T $value
+     *
      * @throws InvalidArgumentException
      */
     public function __construct(mixed $value)

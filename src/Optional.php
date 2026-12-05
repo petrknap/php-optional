@@ -24,7 +24,7 @@ abstract class Optional implements JavaSe11\Optional
     protected function __construct(
         protected readonly mixed $value = null,
     ) {
-        if (func_num_args() === 1 && $this->value === null) {
+        if (func_num_args() !== 0 && $this->value === null) {
             throw new InvalidArgumentException('Value must not be null.');
         }
     }
